@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hydra — Video Synth</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script>
+<style>#code{position:fixed;left:16px;right:16px;top:14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#fff;opacity:.75;white-space:pre-wrap;pointer-events:none;text-shadow:0 1px 4px #000,0 0 10px #000}</style>
+<script src="https://cdn.jsdelivr.net/npm/hydra-synth@1.4.0/dist/hydra-synth.js"></script></head><body>
+<canvas id="c"></canvas><div id="code"></div>
+<div id="tip">tap for the next patch · move to bend it</div>
+<script>
+const canvas = document.getElementById('c');
+const d = Math.min(devicePixelRatio, 2);
+canvas.width = innerWidth * d; canvas.height = innerHeight * d;
+const hydra = new Hydra({ canvas, detectAudio: false, makeGlobal: true, width: canvas.width, height: canvas.height });
+addEventListener('resize', () => { canvas.width = innerWidth * d; canvas.height = innerHeight * d; hydra.setResolution(canvas.width, canvas.height); });
+const mx = () => Pointer.sx, my = () => Pointer.sy;
+
+// Each patch is real Hydra code: chain sources (osc, noise, voronoi, shape) through effects.
+const PATCHES = [
+`osc(18, 0.06, 1.4)
+  .kaleid(5)
+  .modulate(noise(3, 0.2), () => 0.15 + mx() * 0.3)
+  .rotate(() => time * 0.05)
+  .color(1, 0.6, 1.2)
+  .out()`,
+`voronoi(6, 0.4, 0.3)
+  .mult(osc(12, 0.1, 1.5).saturate(2))
+  .modulateScale(noise(2, 0.1), () => my())
+  .out()`,
+`osc(30, 0.1, 1.2)
+  .mask(shape(60, 0.3, 0.3))
+  .add(src(o0).scale(1.02).rotate(() => (mx() - 0.5) * 0.1), 0.85)
+  .out()`,
+`noise(2.5, 0.08)
+  .color(0.9, 0.2, 0.8)
+  .add(osc(8, 0.05, 2).modulate(noise(4), 0.6), 0.5)
+  .modulatePixelate(noise(6, 0.2), 120, 8)
+  .out()`,
+];
+let idx = 0;
+function run(i) {
+  idx = (i + PATCHES.length) % PATCHES.length;
+  if (typeof hush === 'function') hush(); solid(0, 0, 0).out(o0);
+  new Function('mx', 'my', PATCHES[idx])(mx, my);
+  document.getElementById('code').textContent = PATCHES[idx];
+}
+run(0);
+addEventListener('pointerup', () => run(idx + 1));
+</script></body></html>

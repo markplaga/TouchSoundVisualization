@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>glslCanvas — Lava Lamp</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/glslCanvas@0.2.6/dist/GlslCanvas.min.js"></script></head><body>
+<canvas id="c"></canvas>
+<div id="tip">your finger is a blob of wax</div>
+<script id="frag" type="x-shader/x-fragment">
+#ifdef GL_ES
+precision highp float;
+#endif
+uniform vec2 u_resolution;
+uniform vec2 u_mouse;
+uniform float u_time;
+
+float ball(vec2 p, vec2 c, float r) { vec2 d = p - c; return r*r / dot(d, d); }
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution;
+  float asp = u_resolution.x / u_resolution.y;
+  vec2 p = vec2(uv.x * asp, uv.y);
+  float t = u_time * .35;
+  float f = 0.;
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    vec2 c = vec2(asp * (.5 + .38 * sin(t * (.5 + fi * .13) + fi * 2.1)),
+                  .5 + .42 * sin(t * (.37 + fi * .11) + fi * 1.3));
+    f += ball(p, c, .11 + .035 * sin(fi * 3.7 + t));
+  }
+  vec2 m = u_mouse / u_resolution; m.x *= asp;
+  f += ball(p, m, .12);
+  vec3 bg = mix(vec3(.10, .02, .18), vec3(.30, .03, .22), uv.y);
+  float wax = smoothstep(.9, 1.1, f);
+  vec3 waxCol = mix(vec3(1., .35, .05), vec3(1., .85, .25), clamp((f - 1.) * .25, 0., 1.));
+  waxCol = mix(waxCol, vec3(1., .15, .45), uv.y * .6);
+  vec3 col = bg + vec3(1., .3, .2) * smoothstep(.3, 1., f) * .25;
+  col = mix(col, waxCol, wax);
+  gl_FragColor = vec4(col, 1.);
+}
+</script>
+<script>
+const canvas = document.getElementById('c');
+function size() { const d = Math.min(devicePixelRatio, 2); canvas.width = innerWidth * d; canvas.height = innerHeight * d; }
+size();
+const sandbox = new GlslCanvas(canvas);
+sandbox.load(document.getElementById('frag').textContent);
+addEventListener('resize', () => { size(); sandbox.resize && sandbox.resize(); });
+// glslCanvas tracks the mouse itself; this also feeds it touch positions
+addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect(), d = canvas.width / r.width;
+  sandbox.setUniform('u_mouse', (e.clientX - r.left) * d, (r.height - (e.clientY - r.top)) * d);
+}, { passive: true });
+</script></body></html>

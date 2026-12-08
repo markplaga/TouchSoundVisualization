@@ -14,3 +14,7 @@ Open `index.html` on GitHub Pages (or any web server) and touch, drag, or wave y
 - Settings (preset, volumes, hand tracking) are remembered in the browser.
 
 Everything is in one file, and all sound is synthesized live with the Web Audio API, so there are no audio files. Sound starts after the first tap, because browsers block audio until you interact.
+
+## Shader Lab
+
+`shader-lab/` is a separate test page comparing ten web shader libraries, each with its own live demo: Three.js, OGL, twgl.js, regl, glslCanvas, LYGIA, Paper Shaders, Hydra, Shader Park and p5.js. Use the chips or the arrow keys to switch, **F** for full screen, **I** to hide the info card. Each demo also works on its own at `shader-lab/demos/<name>.html`.

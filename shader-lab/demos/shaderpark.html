@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Shader Park — Living Sculpture</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script></head><body>
+<canvas id="c"></canvas>
+<div id="tip">a sculpture written in JavaScript · hold to grow it</div>
+<script type="module">
+// Shader Park's minimal renderer clears to white; keep the page dark instead.
+for (const C of [WebGLRenderingContext, window.WebGL2RenderingContext]) if (C) { const cc = C.prototype.clearColor; C.prototype.clearColor = function () { cc.call(this, 0.02, 0.01, 0.05, 1); }; }
+import { sculptToMinimalRenderer } from 'https://cdn.jsdelivr.net/npm/shader-park-core@0.2.8/dist/shader-park-core.esm.js';
+
+// This is Shader Park code: plain JavaScript that describes a 3D shape,
+// which Shader Park compiles into a ray-marching GLSL shader.
+const sculpture = `
+let grow = input();
+let spinX = input();
+let spinY = input();
+setMaxIterations(80);
+rotateY(time * 0.2 + spinX * 3.0);
+rotateX(spinY * 2.0);
+let s = getSpace();
+let n = noise(s * 2.5 + vec3(0, 0, time * 0.4));
+let m = noise(s * 7.0 - time * 0.3);
+color(vec3(0.55, 0.3, 1.0) + normal * 0.35 + vec3(n * 0.6, m * 0.3, -n * 0.3));
+backgroundColor(0.5, 0.3, 1.0);
+metal(0.5);
+shine(0.8);
+sphere(0.55 + n * (0.12 + grow * 0.15) + m * 0.02);
+expand(0.01);
+`;
+let grow = 0;
+sculptToMinimalRenderer(document.getElementById('c'), sculpture, () => {
+  grow += ((Pointer.down ? 1 : 0) - grow) * 0.05;
+  return { grow, spinX: Pointer.sx - 0.5, spinY: Pointer.sy - 0.5 };
+});
+</script></body></html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>OGL — Aurora</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script></head><body>
+<div id="tip">move to steer the aurora</div>
+<script type="module">
+import { Renderer, Program, Mesh, Triangle, Vec2 } from 'https://cdn.jsdelivr.net/npm/ogl@1.0.11/src/index.js';
+
+const renderer = new Renderer({ dpr: Math.min(devicePixelRatio, 2) });
+const gl = renderer.gl; document.body.appendChild(gl.canvas);
+
+const program = new Program(gl, {
+  vertex: `attribute vec2 uv; attribute vec2 position; varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = vec4(position, 0., 1.); }`,
+  fragment: `precision highp float; varying vec2 vUv; uniform float uTime; uniform vec2 uRes, uMouse;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+    float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+    void main(){
+      vec2 uv = vUv; float asp = uRes.x/uRes.y; vec2 p = vec2(uv.x*asp, uv.y);
+      float t = uTime*.25;
+      vec3 col = mix(vec3(.0,.01,.04), vec3(.02,.03,.09), uv.y);
+      // stars
+      vec2 sp = p*vec2(180.); float s = hash(floor(sp)); col += step(.997, s) * (.5+.5*sin(uTime*3.+s*80.)) * smoothstep(.2, 1., uv.y);
+      // curtains of light
+      for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        float x = p.x*(1.1 + fi*.25) + fi*1.7 + (uMouse.x-.5)*1.5;
+        float wave = sin(x*1.6 + t*(1.+fi*.3)) * .08 + noise(vec2(x*1.4, t + fi))*.18;
+        float base = .42 + fi*.07 + (uMouse.y-.5)*.25 + wave;
+        float d = uv.y - base;
+        float curtain = exp(-max(d,0.)*7.) * smoothstep(-.02, .0, d) * (1. - smoothstep(.0, .45, d));
+        float rays = .55 + .45*noise(vec2(x*28., t*2. + fi*9.));
+        vec3 c = mix(vec3(.1, 1., .55), vec3(.55, .25, 1.), smoothstep(0., .35, d) + fi*.12);
+        col += c * curtain * rays * (.55 - fi*.06);
+      }
+      // reflection on still water at the bottom
+      float horizon = .18;
+      if (uv.y < horizon) { col *= .35; col += vec3(.0,.02,.04); col += .02*sin(uv.y*400. + uTime*2.); }
+      col = 1. - exp(-col*1.6);
+      gl_FragColor = vec4(col, 1.);
+    }`,
+  uniforms: { uTime: { value: 0 }, uRes: { value: new Vec2() }, uMouse: { value: new Vec2(.5, .5) } },
+});
+const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
+function resize() { renderer.setSize(innerWidth, innerHeight); program.uniforms.uRes.value.set(gl.canvas.width, gl.canvas.height); }
+addEventListener('resize', resize); resize();
+requestAnimationFrame(function loop(t) {
+  program.uniforms.uTime.value = t * .001;
+  program.uniforms.uMouse.value.set(Pointer.sx, Pointer.sy);
+  renderer.render({ scene: mesh });
+  requestAnimationFrame(loop);
+});
+</script></body></html>

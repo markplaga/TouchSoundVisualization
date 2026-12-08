@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>p5.js — Caustic Pool</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script></head><body>
+<div id="tip">tap the water to drop a pebble</div>
+<script>
+const vert = `precision highp float;
+attribute vec3 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;
+uniform mat4 uProjectionMatrix; uniform mat4 uModelViewMatrix;
+void main(){ vTexCoord = aTexCoord; gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(aPosition, 1.0); }`;
+const frag = `precision highp float; varying vec2 vTexCoord;
+uniform float uTime; uniform vec2 uRes; uniform vec3 uDrops[6];
+void main(){
+  vec2 uv = vTexCoord; uv.y = 1.0 - uv.y;
+  float asp = uRes.x / uRes.y; vec2 p = vec2(uv.x * asp, uv.y);
+  float h = 0.0;
+  // ambient swell
+  h += sin(p.x * 7.0 + uTime * 0.9) * 0.15 + sin(p.y * 9.0 - uTime * 1.1 + p.x * 3.0) * 0.15;
+  // pebble ripples: rings that spread and fade
+  for (int i = 0; i < 6; i++) {
+    vec3 d = uDrops[i]; float age = uTime - d.z;
+    if (age < 0.0 || age > 6.0) continue;
+    float r = distance(p, vec2(d.x * asp, d.y));
+    float ring = r - age * 0.25;
+    h += sin(ring * 60.0) * exp(-ring * ring * 60.0) * exp(-age * 0.6) * 1.2;
+  }
+  // caustics: bright where the surface focuses light
+  float c = 0.0; vec2 q = p * 6.0;
+  for (int i = 0; i < 3; i++) { float fi = float(i);
+    q += vec2(sin(q.y + uTime * (0.6 + fi * 0.2) + h), cos(q.x - uTime * (0.5 + fi * 0.15) + h)) * 0.5;
+    c += 0.06 / abs(sin(q.x) * cos(q.y) + 0.0001) * 0.08; }
+  vec3 deep = vec3(0.0, 0.12, 0.22), shallow = vec3(0.0, 0.55, 0.65);
+  vec3 col = mix(deep, shallow, 0.5 + h * 0.25 + uv.y * 0.2);
+  col += vec3(0.75, 1.0, 0.95) * clamp(c, 0.0, 1.2) * 0.55;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+let sh, drops = [], dropI = 0;
+function setup() {
+  createCanvas(windowWidth, windowHeight, WEBGL);
+  pixelDensity(Math.min(2, displayDensity()));
+  noStroke();
+  sh = createShader(vert, frag);
+  for (let i = 0; i < 6; i++) drops.push([0.5, 0.5, -100]);
+}
+function draw() {
+  const t = millis() / 1000;
+  shader(sh);
+  sh.setUniform('uTime', t);
+  sh.setUniform('uRes', [width, height]);
+  sh.setUniform('uDrops', drops.flat());
+  plane(width, height);
+}
+function dropAt(x, y) { drops[dropI] = [x / width, 1 - y / height, millis() / 1000]; dropI = (dropI + 1) % 6; }
+function mousePressed() { dropAt(mouseX, mouseY); }
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+// a few drops on their own so it's alive on a TV
+setInterval(() => { if (typeof width !== 'undefined') dropAt(Math.random() * width, Math.random() * height); }, 2600);
+</script></body></html>

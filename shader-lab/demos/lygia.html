@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>LYGIA — Bioluminescent Cells</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script></head><body>
+<canvas id="c"></canvas>
+<div id="tip">LYGIA noise + voronoi + palette · move to drift</div>
+<script type="module">
+// LYGIA is a library of shader *functions*, not a renderer. This page pulls the
+// functions it needs straight from the npm package with a tiny #include resolver,
+// then draws with plain WebGL.
+const LYGIA = 'https://cdn.jsdelivr.net/npm/lygia@1.4.1/';
+async function resolveIncludes(src, base = LYGIA, seen = new Set()) {
+  const out = [];
+  for (const line of src.split('\n')) {
+    const m = line.match(/^\s*#include\s+"([^"]+)"/);
+    if (!m) { out.push(line); continue; }
+    const path = m[1].startsWith('lygia/') ? LYGIA + m[1].slice(6) : new URL(m[1], base).href;
+    if (seen.has(path)) continue; seen.add(path);
+    const txt = await (await fetch(path)).text();
+    out.push(await resolveIncludes(txt, path, seen));
+  }
+  return out.join('\n');
+}
+
+const frag = await resolveIncludes(`precision highp float;
+uniform vec2 u_res, u_mouse; uniform float u_time;
+#include "lygia/math/const.glsl"
+#include "lygia/generative/snoise.glsl"
+#include "lygia/generative/curl.glsl"
+#include "lygia/generative/voronoi.glsl"
+#include "lygia/color/palette.glsl"
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*u_res) / u_res.y;
+  float t = u_time*.15;
+  vec2 p = uv*3.2 + (u_mouse - .5)*2.;
+  p += curl(vec3(p*.35, t)).xy * .6;           // LYGIA curl noise
+  vec3 v = voronoi(p, u_time*.6);                // LYGIA voronoi (cell point + distance)
+  float n = snoise(vec3(p*.6, t*2.));            // LYGIA simplex noise
+  vec3 c = palette(v.x*.6 + v.y*.4 + n*.25 + t,  // LYGIA cosine palette
+                   vec3(.5), vec3(.5), vec3(1.), vec3(.0, .33, .67));
+  float nucleus = exp(-v.z*v.z*30.);              // bright core in each cell
+  float body = smoothstep(.95, .15, v.z);          // soft cell body
+  vec3 col = c*(body*.35 + nucleus*1.6) * (.75 + .25*n);
+  col += vec3(.0, .015, .04);
+  gl_FragColor = vec4(1. - exp(-col*1.4), 1.);
+}`);
+
+const canvas = document.getElementById('c'), gl = canvas.getContext('webgl');
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }'));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n), uRes = U('u_res'), uMouse = U('u_mouse'), uTime = U('u_time');
+requestAnimationFrame(function loop(t) {
+  const d = Math.min(devicePixelRatio, 2), w = innerWidth * d | 0, h = innerHeight * d | 0;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  gl.uniform2f(uRes, w, h); gl.uniform2f(uMouse, Pointer.sx, Pointer.sy); gl.uniform1f(uTime, t / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(loop);
+});
+</script></body></html>

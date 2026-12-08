@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>regl — Liquid Marble</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/regl@2.1.1/dist/regl.min.js"></script></head><body>
+<div id="tip">move to stir the marble</div>
+<script>
+const regl = createREGL({ pixelRatio: Math.min(devicePixelRatio, 2) });
+const draw = regl({
+  vert: `precision mediump float; attribute vec2 position; void main(){ gl_Position = vec4(position, 0, 1); }`,
+  frag: `precision highp float; uniform vec2 res, mouse; uniform float t;
+    float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+    float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y); }
+    float fbm(vec2 p){ float v=0., a=.5; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;i<6;i++){ v+=a*noise(p); p=m*p; a*=.5; } return v; }
+    void main(){
+      vec2 p = (gl_FragCoord.xy - .5*res)/res.y * 2.2;
+      p += (mouse - .5) * 1.2;
+      // domain warping: noise feeding noise feeding noise
+      vec2 q = vec2(fbm(p + t*.05), fbm(p + vec2(5.2, 1.3) - t*.04));
+      vec2 r = vec2(fbm(p + 4.*q + vec2(1.7, 9.2) + t*.12), fbm(p + 4.*q + vec2(8.3, 2.8) + t*.1));
+      float f = fbm(p + 4.*r);
+      vec3 col = mix(vec3(.05, .07, .13), vec3(.07, .45, .52), clamp(f*f*3.5, 0., 1.));
+      col = mix(col, vec3(.95, .75, .45), clamp(length(q)*.9 - .25, 0., 1.));
+      col = mix(col, vec3(.98, .94, .88), clamp(r.x*r.x*1.4 - .2, 0., 1.));
+      col *= .6 + .7*f;
+      col += pow(max(f - .62, 0.)*2.5, 3.) * vec3(1., .85, .6);
+      gl_FragColor = vec4(pow(col, vec3(.9)), 1.);
+    }`,
+  attributes: { position: [-1, -1, 3, -1, -1, 3] },
+  uniforms: {
+    t: ({ time }) => time,
+    res: ({ viewportWidth, viewportHeight }) => [viewportWidth, viewportHeight],
+    mouse: () => [Pointer.sx, Pointer.sy],
+  },
+  count: 3,
+});
+regl.frame(() => { regl.clear({ color: [0, 0, 0, 1] }); draw(); });
+</script></body></html>

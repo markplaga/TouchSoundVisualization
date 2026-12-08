@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; overscroll-behavior: none; }
+canvas { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; height: 100dvh !important; display: block; touch-action: none; }
+#tip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); font: 11px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #fff; opacity: .45; pointer-events: none; text-align: center; transition: opacity 1s; white-space: nowrap; }
+#err { position: fixed; inset: 0; display: none; place-items: center; padding: 30px; text-align: center; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: #ff8a9a; background: #000; }

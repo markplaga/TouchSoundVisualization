@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Paper Shaders — Ready-made</title><link rel="stylesheet" href="_base.css"><script src="_common.js"></script>
+<style>#stage{position:fixed;inset:0} #name{position:fixed;top:16px;left:50%;transform:translateX(-50%);font:600 11px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;opacity:.6;pointer-events:none;text-shadow:0 1px 6px #0008}</style>
+</head><body>
+<div id="stage"></div><div id="name"></div>
+<div id="tip">tap to switch between Paper's built-in shaders</div>
+<script type="module">
+import { ShaderMount, meshGradientFragmentShader, neuroNoiseFragmentShader, swirlFragmentShader, getShaderColorFromString } from 'https://cdn.jsdelivr.net/npm/@paper-design/shaders@0.0.84/+esm';
+
+const C = getShaderColorFromString;
+// sizing uniforms every Paper shader expects (fit 0 = none, 2 = cover)
+const sizing = fit => ({ u_fit: fit, u_scale: 1, u_rotation: 0, u_offsetX: 0, u_offsetY: 0, u_originX: .5, u_originY: .5, u_worldWidth: 0, u_worldHeight: 0 });
+const SHADERS = [
+  { name: 'Mesh Gradient', frag: meshGradientFragmentShader, speed: .6, u: { ...sizing(0),
+      u_colors: ['#ff3fb4', '#5b2dff', '#00e1ff', '#ffb347', '#120326'].map(C), u_colorsCount: 5, u_distortion: .9, u_swirl: .7, u_grainMixer: 0, u_grainOverlay: .05 } },
+  { name: 'Neuro Noise', frag: neuroNoiseFragmentShader, speed: .8, u: { ...sizing(0),
+      u_colorFront: C('#ffd1f2'), u_colorMid: C('#ff3fb4'), u_colorBack: C('#07020d'), u_brightness: .1, u_contrast: .4, u_scale: .7 } },
+  { name: 'Swirl', frag: swirlFragmentShader, speed: .4, u: { ...sizing(0),
+      u_colorBack: C('#0a0418'), u_colors: ['#36c9ff', '#ff3fa4', '#7b5cff', '#ffd93b'].map(C), u_colorsCount: 4,
+      u_bandCount: 4, u_twist: .3, u_center: .2, u_proportion: .5, u_softness: .2, u_noiseFrequency: .4, u_noise: .2 } },
+];
+const stage = document.getElementById('stage'), label = document.getElementById('name');
+let mount = null, idx = 0;
+function show(i) {
+  idx = (i + SHADERS.length) % SHADERS.length; const s = SHADERS[idx];
+  if (mount) mount.dispose(); stage.innerHTML = '';
+  mount = new ShaderMount(stage, s.frag, s.u, undefined, s.speed);
+  label.textContent = 'Paper Shaders · ' + s.name;
+}
+show(0);
+addEventListener('pointerup', () => show(idx + 1));
+</script></body></html>
